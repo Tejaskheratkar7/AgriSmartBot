@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌾 AgriSmart - Farmer's Assistant</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --p-green: #2d5a27; --a-green: #7fb069; --dark: #1b3618; --bg: #f0f4f0; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family: sans-serif; }
+        body { display: flex; height: 100vh; background: var(--bg); overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 260px; background: var(--dark); color: white; transition: 0.3s; z-index: 100; }
+        .sidebar.closed { margin-left: -260px; }
+        .nav-item { padding: 15px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background: var(--p-green); }
+
+        /* Content */
+        .main { flex: 1; display: flex; flex-direction: column; position: relative; }
+        header { padding: 15px; background: white; border-bottom: 1px solid #ddd; display: flex; align-items: center; gap: 15px; }
+        #chatContainer { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+        
+        .message { max-width: 80%; padding: 12px 18px; border-radius: 15px; line-height: 1.5; font-size: 15px; }
+        .user { align-self: flex-end; background: var(--p-green); color: white; border-bottom-right-radius: 2px; }
+        .bot { align-self: flex-start; background: white; border-left: 4px solid var(--a-green); border-bottom-left-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+
+        .input-area { padding: 20px; background: white; border-top: 1px solid #eee; }
+        .input-box { display: flex; background: #f0f0f0; border-radius: 25px; padding: 5px 15px; align-items: center; }
+        input[type="text"] { flex: 1; border: none; background: none; padding: 10px; outline: none; font-size: 16px; }
+        .icon { cursor: pointer; padding: 10px; color: #555; transition: color 0.2s; }
+        .icon:hover { color: var(--p-green); }
+        
+        #preview { display: none; margin-bottom: 10px; position: relative; width: fit-content; }
+        #preview img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; border: 2px solid var(--a-green); }
+        .close-preview { position: absolute; top: -8px; right: -8px; background: red; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+        /* Video element for camera capture (hidden) */
+        #camera-feed { display: none; }
+    </style>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div style="padding: 25px 20px; font-weight: bold; font-size: 1.2rem; letter-spacing: 1px;">AGRISMART AI</div>
+        <div class="nav-item active" onclick="location.reload()"><i class="fas fa-plus"></i> New Chat</div>
+        <div class="nav-item" onclick="sendQuickQuery('current weather')"><i class="fas fa-cloud-sun"></i> Weather</div>
+        <div class="nav-item" onclick="window.location.href='/mandi.html'"><i class="fas fa-chart-line"></i> Mandi Prices</div>
+    </div>
+
+    <div class="main">
+        <header>
+            <i class="fas fa-bars icon" onclick="document.getElementById('sidebar').classList.toggle('closed')"></i>
+            <h3 style="color: var(--dark)">AgriSmart Assistant</h3>
+        </header>
+
+        <div id="chatContainer">
+            <div class="message bot">Namaste! I am your AgriSmart Assistant. How can I help with your crops or farm today?</div>
+        </div>
+
+        <div class="input-area">
+            <div id="preview">
+                <img id="p-img" src=""> 
+                <div class="close-preview" onclick="clearImg()"><i class="fas fa-times"></i></div>
+            </div>
+            <div class="input-box">
+                <input type="file" id="f-in" hidden onchange="prevImg()" accept="image/*">
+                <i class="fas fa-paperclip icon" title="Attach Image" onclick="document.getElementById('f-in').click()"></i>
+                
+                <!-- Added Camera Icon -->
+                <i class="fas fa-camera icon" title="Take Photo" onclick="openCamera()"></i>
+                
+                <input type="text" id="u-in" placeholder="Ask about crops, weather, or prices..." onkeypress="handleKeyPress(event)">
+                <i class="fas fa-paper-plane icon" title="Send Message" onclick="send()"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden elements for camera processing -->
+    <video id="camera-feed" autoplay playsinline></video>
+
+    <script>
+        let imgData = null;
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') send();
+        }
+
+        function prevImg() {
+            const file = document.getElementById('f-in').files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => { 
+                document.getElementById('p-img').src = e.target.result;
+                document.getElementById('preview').style.display = 'block';
+                imgData = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- NEW CAMERA FUNCTIONS ---
+        async function openCamera() {
+            try {
+                // Requesting permission from the browser
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: "environment" }, // Focus on rear camera for fields
+                    audio: false 
+                });
+
+                const video = document.getElementById('camera-feed');
+                video.srcObject = stream;
+
+                // Capturing the frame after a short delay for focus
+                setTimeout(() => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0);
+
+                    // Set as preview
+                    imgData = canvas.toDataURL('image/png');
+                    document.getElementById('p-img').src = imgData;
+                    document.getElementById('preview').style.display = 'block';
+
+                    // Clean up: Stop camera stream to save battery
+                    stream.getTracks().forEach(track => track.stop());
+                }, 1000);
+
+            } catch (err) {
+                alert("Please allow camera access to take farm photos.");
+                console.error("Camera error:", err);
+            }
+        }
+
+        function clearImg() { 
+            imgData = null; 
+            document.getElementById('preview').style.display = 'none'; 
+            document.getElementById('f-in').value = '';
+        }
+
+        function sendQuickQuery(text) {
+            document.getElementById('u-in').value = text;
+            send();
+        }
+
+        async function send() {
+            const msg = document.getElementById('u-in').value;
+            if(!msg && !imgData) return;
+            
+            const chat = document.getElementById('chatContainer');
+            
+            const userDiv = document.createElement('div');
+            userDiv.className = 'message user';
+            userDiv.innerHTML = imgData ? `<img src="${imgData}" style="width:100%; max-width:200px; border-radius:10px; margin-bottom:5px;"><br>${msg}` : msg;
+            chat.appendChild(userDiv);
+            
+            document.getElementById('u-in').value = '';
+            const currentImg = imgData;
+            clearImg();
+            chat.scrollTop = chat.scrollHeight;
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const coords = { lat: position.coords.latitude, lon: position.coords.longitude };
+                    await callBackend(msg, currentImg, coords);
+                },
+                async (error) => {
+                    await callBackend(msg, currentImg, { lat: 19.0760, lon: 72.8777 });
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        async function callBackend(message, image, location) {
+            const chat = document.getElementById('chatContainer');
+            const botMsg = document.createElement('div');
+            botMsg.className = 'message bot';
+            botMsg.innerHTML = "<i>Typing...</i>";
+            chat.appendChild(botMsg);
+
+            try {
+                const res = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        message: message, 
+                        image: image, 
+                        lat: location.lat, 
+                        lon: location.lon 
+                    })
+                });
+
+                const reader = res.body.getReader();
+                botMsg.innerHTML = ""; 
+
+                while (true) {
+                    const {done, value} = await reader.read();
+                    if (done) break;
+                    botMsg.innerHTML += new TextDecoder().decode(value);
+                    chat.scrollTop = chat.scrollHeight;
+                }
+            } catch (err) {
+                botMsg.innerHTML = "⚠️ Sorry, I'm having trouble connecting to the server.";
+            }
+        }
+    </script>
+</body>
+</html>

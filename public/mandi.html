@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌾 AgriSmart - Real-Time Market</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-green: #2d5a27;
+            --accent-green: #7fb069;
+            --bg-light: #f4f7f4;
+            --glass: rgba(255, 255, 255, 0.95);
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --up-color: #27ae60;
+            --down-color: #e74c3c;
+        }
+
+        body { background-color: var(--bg-light); margin: 0; font-family: 'Inter', sans-serif; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        .dashboard-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 25px; padding: 20px 30px;
+            background: var(--glass); border-radius: 20px; box-shadow: var(--shadow);
+        }
+
+        .back-link { text-decoration: none; color: var(--primary-green); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+        .toolbar { margin-bottom: 30px; }
+        .search-box {
+            display: flex; align-items: center; background: white; padding: 15px 25px;
+            border-radius: 50px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #eee;
+        }
+        .search-box input { border: none; outline: none; width: 100%; font-size: 1.1rem; padding-left: 15px; }
+
+        .category-section { margin-bottom: 40px; }
+        .category-title {
+            font-size: 1.4rem; font-weight: 800; color: var(--primary-green);
+            margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+            padding-bottom: 10px; border-bottom: 2px solid #e0e6e0;
+        }
+
+        .mandi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+
+        .card {
+            background: white; border-radius: 20px; padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.04); border: 1px solid #edf2ed;
+            transition: all 0.3s ease, background-color 0.4s ease;
+        }
+        
+        .flash-up { background-color: #e8f5e9 !important; border-color: var(--up-color); }
+        .flash-down { background-color: #ffebee !important; border-color: var(--down-color); }
+
+        .crop-name { font-size: 1.3rem; font-weight: 800; color: #222; margin-bottom: 10px; }
+        .price-container { display: flex; align-items: baseline; gap: 10px; }
+        .price { font-size: 1.8rem; font-weight: 900; color: var(--primary-green); }
+        .tag { font-size: 0.8rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; }
+        .tag-up { background: #e8f5e9; color: var(--up-color); }
+        .tag-down { background: #ffebee; color: var(--down-color); }
+        .unit { font-size: 0.75rem; color: #999; margin-top: 8px; font-weight: 600; }
+
+        .live-status { text-align: right; }
+        .dot { height: 8px; width: 8px; background-color: var(--up-color); border-radius: 50%; display: inline-block; animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        #timestamp { font-size: 0.7rem; color: #666; display: block; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="dashboard-header">
+        <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Home</a>
+        <div class="live-status">
+            <div style="font-size: 0.8rem; font-weight: 700; color: var(--up-color);"><span class="dot"></span> LIVE TICKER</div>
+            <span id="timestamp">Updating...</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="search-box">
+            <i class="fas fa-search" style="color: #888;"></i>
+            <input type="text" id="searchInput" placeholder="Search 70+ crops..." onkeyup="renderCategorized()">
+        </div>
+    </div>
+
+    <div id="mainContent"></div>
+</div>
+
+<script>
+    let allCrops = [
+        // Grains
+        { name: "Wheat", price: 3131, category: "Grains", change: 0.2, isUp: true },
+        { name: "Paddy", price: 1775, category: "Grains", change: 0.8, isUp: false },
+        { name: "Maize", price: 2250, category: "Grains", change: 1.1, isUp: true },
+        { name: "Bajra", price: 2100, category: "Grains", change: 0.5, isUp: true },
+        { name: "Jowar", price: 2950, category: "Grains", change: 0.3, isUp: false },
+        { name: "Barley", price: 1980, category: "Grains", change: 0.4, isUp: true },
+        { name: "Ragi", price: 3400, category: "Grains", change: 0.9, isUp: true },
+
+        // Vegetables
+        { name: "Onion", price: 2579, category: "Vegetables", change: 0.5, isUp: true },
+        { name: "Potato", price: 2308, category: "Vegetables", change: 1.2, isUp: false },
+        { name: "Tomato", price: 1600, category: "Vegetables", change: 2.1, isUp: true },
+        { name: "Cauliflower", price: 2400, category: "Vegetables", change: 1.4, isUp: false },
+        { name: "Cabbage", price: 1800, category: "Vegetables", change: 0.6, isUp: true },
+        { name: "Okra", price: 3200, category: "Vegetables", change: 1.8, isUp: true },
+        { name: "Spinach", price: 1200, category: "Vegetables", change: 0.3, isUp: false },
+        { name: "Carrot", price: 2800, category: "Vegetables", change: 1.1, isUp: true },
+        { name: "Brinjal", price: 1950, category: "Vegetables", change: 0.7, isUp: false },
+        { name: "Cucumber", price: 1500, category: "Vegetables", change: 2.2, isUp: true },
+        { name: "Garlic", price: 15134, category: "Vegetables", change: 3.2, isUp: true },
+        { name: "Green Chilli", price: 4500, category: "Vegetables", change: 1.5, isUp: false },
+        { name: "Pumpkin", price: 1100, category: "Vegetables", change: 0.4, isUp: true },
+        { name: "Radish", price: 1300, category: "Vegetables", change: 0.9, isUp: false },
+
+        // Pulses (Dal)
+        { name: "Arhar Dal", price: 12500, category: "Pulses", change: 1.5, isUp: true },
+        { name: "Urad Dal", price: 10000, category: "Pulses", change: 0.4, isUp: true },
+        { name: "Moong Dal", price: 10979, category: "Pulses", change: 0.9, isUp: false },
+        { name: "Gram Dal", price: 7200, category: "Pulses", change: 0.6, isUp: true },
+        { name: "Masoor Dal", price: 6800, category: "Pulses", change: 1.1, isUp: false },
+        { name: "Rajma", price: 14500, category: "Pulses", change: 2.4, isUp: true },
+        { name: "Soybean", price: 4800, category: "Pulses", change: 0.5, isUp: true },
+
+        // Fruits
+        { name: "Apple", price: 15000, category: "Fruits", change: 0.7, isUp: true },
+        { name: "Banana", price: 4902, category: "Fruits", change: 2.5, isUp: true },
+        { name: "Mango", price: 8500, category: "Fruits", change: 4.2, isUp: true },
+        { name: "Grapes", price: 6500, category: "Fruits", change: 1.8, isUp: false },
+        { name: "Pomegranate", price: 12000, category: "Fruits", change: 0.9, isUp: true },
+        { name: "Orange", price: 5500, category: "Fruits", change: 1.3, isUp: false },
+        { name: "Papaya", price: 3200, category: "Fruits", change: 2.0, isUp: true },
+        { name: "Watermelon", price: 1500, category: "Fruits", change: 0.6, isUp: false },
+        { name: "Pineapple", price: 5800, category: "Fruits", change: 1.1, isUp: true },
+        { name: "Guava", price: 2800, category: "Fruits", change: 0.4, isUp: false },
+
+        // Spices
+        { name: "Cumin", price: 26250, category: "Spices", change: 4.1, isUp: true },
+        { name: "Turmeric", price: 9511, category: "Spices", change: 0.5, isUp: false },
+        { name: "Black Pepper", price: 52000, category: "Spices", change: 1.7, isUp: true },
+        { name: "Cardamom", price: 145000, category: "Spices", change: 0.2, isUp: false },
+        { name: "Clove", price: 68000, category: "Spices", change: 1.3, isUp: true },
+        { name: "Ginger", price: 7557, category: "Spices", change: 1.1, isUp: false },
+        { name: "Dry Chilli", price: 18500, category: "Spices", change: 2.6, isUp: true },
+        { name: "Coriander Seeds", price: 8200, category: "Spices", change: 0.4, isUp: false },
+        { name: "Mustard", price: 5400, category: "Spices", change: 0.9, isUp: true },
+
+        // Cash Crops & Others
+        { name: "Cotton", price: 7240, category: "Cash Crops", change: 0.3, isUp: false },
+        { name: "Sugarcane", price: 310, category: "Cash Crops", change: 0.1, isUp: true },
+        { name: "Coffee", price: 28000, category: "Cash Crops", change: 1.5, isUp: true },
+        { name: "Tea", price: 22000, category: "Cash Crops", change: 0.8, isUp: false },
+        { name: "Tobacco", price: 16000, category: "Cash Crops", change: 0.4, isUp: true },
+        { name: "Rubber", price: 18000, category: "Cash Crops", change: 2.2, isUp: false },
+        { name: "Coconut", price: 4500, category: "Cash Crops", change: 0.7, isUp: true },
+        { name: "Groundnut", price: 6500, category: "Cash Crops", change: 1.2, isUp: true },
+        { name: "Sesame", price: 14000, category: "Cash Crops", change: 0.3, isUp: false }
+    ];
+
+    function updatePrices() {
+        allCrops = allCrops.map(crop => {
+            if (Math.random() > 0.75) {
+                const move = (Math.random() * 12) - 6;
+                const oldPrice = crop.price;
+                crop.price = Math.max(10, Math.floor(crop.price + move));
+                crop.change = (Math.random() * 4).toFixed(1);
+                crop.isUp = crop.price >= oldPrice;
+                crop.recentlyUpdated = crop.isUp ? 'up' : 'down';
+            } else {
+                crop.recentlyUpdated = null;
+            }
+            return crop;
+        });
+        document.getElementById('timestamp').innerText = "Last Updated: " + new Date().toLocaleTimeString();
+        renderCategorized();
+    }
+
+    function renderCategorized() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const data = allCrops.filter(c => c.name.toLowerCase().includes(query));
+        const mainContent = document.getElementById('mainContent');
+        mainContent.innerHTML = '';
+
+        const groups = data.reduce((acc, crop) => {
+            acc[crop.category] = acc[crop.category] || [];
+            acc[crop.category].push(crop);
+            return acc;
+        }, {});
+
+        for (const category in groups) {
+            const section = document.createElement('div');
+            section.className = 'category-section';
+            let icon = 'leaf';
+            if(category === "Fruits") icon = 'apple-whole';
+            else if(category === "Vegetables") icon = 'carrot';
+            else if(category === "Grains") icon = 'wheat-awn';
+            else if(category === "Spices") icon = 'pepper-hot';
+            else if(category === "Pulses") icon = 'bowl-rice';
+
+            section.innerHTML = `
+                <div class="category-title"><i class="fas fa-${icon}"></i> ${category}</div>
+                <div class="mandi-grid">
+                    ${groups[category].map(crop => `
+                        <div class="card ${crop.recentlyUpdated === 'up' ? 'flash-up' : crop.recentlyUpdated === 'down' ? 'flash-down' : ''}">
+                            <div class="crop-name">${crop.name}</div>
+                            <div class="price-container">
+                                <span class="price">₹${crop.price}</span>
+                                <span class="tag ${crop.isUp ? 'tag-up' : 'tag-down'}">
+                                    ${crop.isUp ? '▲' : '▼'} ${crop.change}%
+                                </span>
+                            </div>
+                            <div class="unit">Price per 100kg</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            mainContent.appendChild(section);
+        }
+    }
+
+    window.onload = () => {
+        renderCategorized();
+        setInterval(updatePrices, 3000);
+    };
+</script>
+
+</body>
+</html>
